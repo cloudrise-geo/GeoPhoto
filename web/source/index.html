@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>照片坐标写入工具 · GeoPhoto</title>
+<style>
+  :root{
+    --bg:#f5f6f8;
+    --surface:#ffffff;
+    --ink:#1a1d21;
+    --ink-2:#5b6470;
+    --ink-3:#8b95a3;
+    --line:#e3e6eb;
+    --brand:#1f6feb;
+    --brand-dark:#1557c0;
+    --brand-soft:#eaf2ff;
+    --ok:#0f9d58;
+    --warn:#d97706;
+    --err:#d93025;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px -12px rgba(16,24,40,.18);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+    background:var(--bg);color:var(--ink);
+    font-size:15px;line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  /* ---------- 顶部 ---------- */
+  header{display:flex;align-items:flex-start;gap:14px;margin-bottom:26px;flex-wrap:wrap}
+  .logo{
+    width:44px;height:44px;border-radius:12px;flex:0 0 auto;
+    background:var(--brand);color:#fff;display:grid;place-items:center;
+    font-size:22px;box-shadow:0 6px 16px -6px rgba(31,111,235,.6);
+  }
+  h1{font-size:21px;font-weight:700;letter-spacing:-.2px;line-height:1.3}
+  .sub{color:var(--ink-2);font-size:13.5px;margin-top:2px}
+  .badge{
+    margin-left:auto;background:var(--brand-soft);color:var(--brand-dark);
+    font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;
+    border:1px solid #d3e2ff;white-space:nowrap;
+  }
+  /* ---------- 布局 ---------- */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);overflow:hidden;
+  }
+  .card-head{
+    padding:14px 18px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:9px;
+  }
+  .card-head .step{
+    width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;
+    font-size:12.5px;font-weight:700;display:grid;place-items:center;flex:0 0 auto;
+  }
+  .card-head h2{font-size:14.5px;font-weight:600;letter-spacing:.1px}
+  .card-head .hint{margin-left:auto;font-size:12.5px;color:var(--ink-3)}
+  .card-body{padding:18px}
+  /* ---------- 上传区 ---------- */
+  .drop{
+    border:2px dashed #cfd6e0;border-radius:12px;background:#fafbfc;
+    padding:34px 20px;text-align:center;cursor:pointer;
+    transition:border-color .18s,background .18s;
+  }
+  .drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+  .drop .ico{font-size:34px;line-height:1;margin-bottom:10px;opacity:.85}
+  .drop .t1{font-size:14.5px;font-weight:600;color:var(--ink)}
+  .drop .t2{font-size:12.5px;color:var(--ink-3);margin-top:4px}
+  /* ---------- 预览 ---------- */
+  .preview-wrap{display:none;margin-top:16px}
+  .preview-wrap.show{display:block}
+  .thumb-box{
+    position:relative;border-radius:12px;overflow:hidden;background:#0e1116;
+    display:grid;place-items:center;min-height:180px;
+  }
+  .thumb-box img{display:block;max-width:100%;max-height:340px;object-fit:contain}
+  .file-meta{
+    display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-3);
+    margin-top:10px;
+  }
+  .file-meta b{color:var(--ink-2);font-weight:600}
+  /* ---------- 表单 ---------- */
+  .field{margin-bottom:16px}
+  .field:last-child{margin-bottom:0}
+  label{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:6px}
+  label .req{color:var(--err);margin-left:2px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.row{grid-template-columns:1fr}}
+  input[type=text],input[type=number],select{
+    width:100%;padding:10px 12px;font-size:14.5px;font-family:inherit;
+    border:1px solid #d5dae2;border-radius:9px;background:#fff;color:var(--ink);
+    transition:border-color .15s,box-shadow .15s;
+  }
+  input:focus,select:focus{
+    outline:none;border-color:var(--brand);
+    box-shadow:0 0 0 3px rgba(31,111,235,.12);
+  }
+  input.invalid{border-color:var(--err);box-shadow:0 0 0 3px rgba(217,48,37,.1)}
+  .err-msg{font-size:12.5px;color:var(--err);margin-top:5px;display:none}
+  .err-msg.show{display:block}
+  .helper{font-size:12.5px;color:var(--ink-3);margin-top:5px}
+  /* ---------- 按钮 ---------- */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    padding:11px 18px;font-size:14.5px;font-weight:600;font-family:inherit;
+    border-radius:10px;border:1px solid transparent;cursor:pointer;
+    transition:background .15s,border-color .15s,transform .08s,opacity .15s;
+    white-space:nowrap;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn-primary{background:var(--brand);color:#fff}
+  .btn-primary:hover{background:var(--brand-dark)}
+  .btn-primary:disabled{background:#a9c4ee;cursor:not-allowed}
+  .btn-ghost{background:#fff;color:var(--ink-2);border-color:#d5dae2}
+  .btn-ghost:hover{border-color:var(--brand);color:var(--brand)}
+  .btn-block{width:100%}
+  .btn-sm{padding:7px 12px;font-size:13px;border-radius:8px}
+  .actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+  .actions .btn-primary{flex:1;min-width:180px}
+  /* ---------- 地图 ---------- */
+  /* ---------- 选点工具条 ---------- */
+  .pick-bar{margin-bottom:12px}
+  .search-row{display:flex;gap:8px;margin-bottom:9px}
+  .search-row input{flex:1;min-width:0}
+  .pick-tip{
+    font-size:12.5px;color:var(--ink-2);background:#f7f8fa;
+    border:1px solid var(--line);border-radius:9px;padding:8px 11px;line-height:1.6;
+  }
+  .pick-tip b{color:var(--brand-dark)}
+  .pick-actions{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  #map{cursor:crosshair;height:340px;border-radius:12px;overflow:hidden;background:#e8eaed;
+    border:1px solid var(--line);position:relative}
+  #map.map-loading{cursor:progress}
+  .pin-badge{
+    position:absolute;top:8px;left:8px;z-index:500;background:rgba(255,255,255,.94);
+    border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;
+    color:var(--ink-2);font-weight:600;box-shadow:0 2px 6px rgba(16,24,40,.12);
+    pointer-events:none;
+  }
+  .leaflet-container{font-family:inherit}
+  .leaflet-marker-icon{cursor:grab}
+  .leaflet-marker-icon:active{cursor:grabbing}
+  .pin-popup-tip{font-size:12.5px;color:var(--ink-2);text-align:center;padding:2px 4px}
+  /* ---------- 原地图容器（已被上面覆盖，保留兼容） ---------- */
+  #map{
+    height:300px;border-radius:12px;overflow:hidden;background:#e8eaed;
+    border:1px solid var(--line);position:relative;
+  }
+  .map-fallback{
+    position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+    padding:24px;color:var(--ink-3);font-size:13px;background:#f7f8fa;
+  }
+  .coord-readout{
+    display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;
+  }
+  .coord-chip{
+    flex:1;min-width:150px;background:#f7f8fa;border:1px solid var(--line);
+    border-radius:10px;padding:9px 12px;
+  }
+  .coord-chip .k{font-size:11.5px;color:var(--ink-3);letter-spacing:.3px}
+  .coord-chip .v{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:1px}
+  /* ---------- 结果 ---------- */
+  .result{
+    margin-top:18px;border-radius:12px;padding:16px 18px;font-size:14px;
+    display:none;align-items:flex-start;gap:11px;line-height:1.7;
+    box-shadow:0 4px 16px -6px rgba(16,24,40,.18);
+  }
+  .result.show{display:flex;animation:popIn .32s ease-out}
+  @keyframes popIn{
+    0%{opacity:0;transform:translateY(-8px) scale(.98)}
+    100%{opacity:1;transform:translateY(0) scale(1)}
+  }
+  .result.ok{background:#eaf7ef;border:1.5px solid #7fd1a0;color:#0b6b3a}
+  .result.err{background:#fdecea;border:1.5px solid #f0a8a2;color:#a5231a}
+  .result .ri{font-size:20px;line-height:1.3;flex:0 0 auto}
+  /* 顶部浮动通知 */
+  /* ---------- 顶部轻提示 ---------- */
+  .toast{
+    position:fixed;top:16px;left:50%;
+    transform:translateX(-50%) translateY(-140%);
+    background:#fff;color:var(--ink);
+    padding:11px 18px 11px 16px;border-radius:10px;
+    font-size:13.5px;font-weight:600;z-index:9999;
+    border:1px solid var(--line);
+    box-shadow:0 6px 24px -8px rgba(16,24,40,.22),0 1px 3px rgba(16,24,40,.06);
+    display:flex;align-items:center;gap:9px;max-width:min(92vw,460px);
+    transition:transform .3s cubic-bezier(.22,.9,.32,1.1),opacity .3s;
+    opacity:0;pointer-events:none;overflow:hidden;
+  }
+  .toast::before{
+    content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+    background:var(--ok);
+  }
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+  .toast .ti{font-size:15px;line-height:1;flex:0 0 auto}
+  .toast .tm{flex:1;min-width:0;line-height:1.45}
+  /* 底部倒计时进度条 */
+  .toast::after{
+    content:'';position:absolute;left:0;bottom:0;height:2px;width:100%;
+    background:var(--ok);opacity:.35;transform-origin:left;
+  }
+  .toast.show::after{animation:toastBar 4s linear forwards}
+  @keyframes toastBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+  .toast.err::before,.toast.err::after{background:var(--err)}
+  .toast.err .ti{color:var(--err)}
+  .result .ri{font-size:16px;line-height:1.4;flex:0 0 auto}
+  /* ---------- 写入提示（醒目） ---------- */
+  .write-hint{
+    margin-top:10px;font-size:13px;line-height:1.65;padding:10px 14px 10px 16px;
+    border-radius:9px;display:none;font-weight:600;
+    position:relative;
+  }
+  .write-hint.show{display:block}
+  .write-hint.ok{
+    background:#e3f7ea;border:1.5px solid #5cc487;
+    border-left:4px solid #0f9d58;
+    color:#075e34;
+  }
+  .write-hint.warn{
+    background:#fff4e0;border:1.5px solid #f0b95a;
+    border-left:4px solid #d97706;
+    color:#8a4b00;
+  }
+  .write-hint b{font-weight:800}
+  /* ---------- 地图链接 ---------- */
+  .maplinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .maplinks a{
+    font-size:12.5px;text-decoration:none;color:var(--brand-dark);
+    background:var(--brand-soft);border:1px solid #d3e2ff;
+    padding:6px 11px;border-radius:8px;font-weight:600;
+    transition:background .15s;
+  }
+  .maplinks a:hover{background:#dbe9ff}
+  /* ---------- 提示条 ---------- */
+  .tip{
+    display:flex;gap:10px;background:#fffbf0;border:1px solid #f4e2b8;
+    border-radius:12px;padding:13px 16px;font-size:13px;color:#7a5a12;
+    margin-top:20px;line-height:1.7;
+  }
+  .tip .ti{flex:0 0 auto}
+  .tip b{color:#5c430a}
+  /* ---------- 国标值提示（红字） ---------- */
+  .wgs-hint{
+    font-size:12.5px;color:#d93025;margin-top:8px;line-height:1.6;
+  }
+  /* ---------- 步骤3 只读坐标显示 ---------- */
+  .ro-box{
+    width:100%;padding:10px 12px;font-size:15px;font-weight:600;
+    font-family:inherit;font-variant-numeric:tabular-nums;
+    border:1px solid #d5dae2;border-radius:9px;background:#f7f8fa;color:var(--ink);
+    min-height:20px;display:flex;align-items:center;
+  }
+  .ro-box.empty{color:#9aa4b2;font-weight:400;}
+  .default-note{
+    margin-top:12px;font-size:13px;line-height:1.65;padding:11px 14px;
+    border-radius:9px;background:#eef4ff;border:1.5px solid #bcd2f7;
+    border-left:4px solid var(--brand);color:#1a4f9c;font-weight:600;
+  }
+  /* ---------- 温馨提示（浅黄） ---------- */
+  .tip-warn{
+    background:#fffbf0;border-color:#f4e2b8;color:#7a5a12;margin-top:10px;
+  }
+  .tip-warn b{color:#5c430a}
+  /* ---------- 顶部说明区（左右拉通，承载三段提示） ---------- */
+  .top-notes{
+    margin:0 0 18px;display:flex;flex-direction:column;gap:8px;
+  }
+  .tn-item{
+    display:flex;align-items:flex-start;gap:10px;
+    padding:11px 16px;border-radius:11px;font-size:12.8px;line-height:1.7;
+    border:1px solid var(--line);background:#f7f9fc;color:#5b6470;
+  }
+  .tn-ico{font-size:15px;line-height:1.5;flex-shrink:0}
+  .tn-txt b{color:#1a1d21;font-weight:700}
+  .tn-info{background:#fff4e0;border-color:#f0c98a;color:#8a5a00}
+  .tn-info b{color:#6b4500}
+  .tn-tip{background:#eef4ff;border-color:#bcd2f7;color:#2a4d80}
+  .tn-tip b{color:#1a3a66}
+  .tn-warn{background:#fffbf0;border-color:#f4e2b8;color:#7a5a12}
+  .tn-warn b{color:#5c430a}
+  /* ---------- 页脚 ---------- */
+  footer{
+    margin-top:36px;padding-top:18px;border-top:1px solid var(--line);
+    font-size:12.5px;color:var(--ink-3);text-align:center;line-height:1.9;
+  }
+  /* ---------- 加载遮罩 ---------- */
+  .busy{
+    position:fixed;inset:0;background:rgba(255,255,255,.78);backdrop-filter:blur(2px);
+    display:none;place-items:center;z-index:99;
+  }
+  .busy.show{display:grid}
+  .spinner{
+    width:34px;height:34px;border:3px solid #d9e2ef;border-top-color:var(--brand);
+    border-radius:50%;animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">📍</div>
+    <div>
+      <h1>照片坐标写入工具</h1>
+      <div class="sub">把经纬度写进照片，手机相册一点就能看地图</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap">
+      <div class="badge" id="verBadge" style="background:#eef7ee;color:#0b6b3a;border-color:#b7e3c8;font-weight:700">GeoPhoto 网页版 v1.0.0</div>
+      <div class="badge">🔒 照片不出本机</div>
+    </div>
+  </header>
+  <div class="top-notes">
+    <div class="tn-item tn-tip">
+      <span class="tn-ico">💡</span>
+      <div class="tn-txt"><b>怎么在手机上看？</b>把生成的照片传到手机 → 打开相册 → 点照片的「详细信息 / 信息」→ 位置一栏会显示地图缩略图，点它即可导航。也可以在相册里直接上滑照片，多数手机（iPhone、华为、小米等）会直接弹出地图卡片。</div>
+    </div>
+    <div class="tn-item tn-warn">
+      <span class="tn-ico">📌</span>
+      <div class="tn-txt"><b>温馨提示</b>添加位置信息后，照片的其他信息均不改变（拍摄时间、相机型号、光圈快门等全部保留）。但受浏览器限制，下载新文件的文件创建时间会变成当前时间。如需保留原文件创建时间，请自行想办法处理（例如使用桌面版，或手动修改文件时间）。</div>
+    </div>
+  </div>
+  <div class="grid">
+    <!-- ============ 左：选图 + 坐标 ============ -->
+    <div>
+      <div class="card">
+        <div class="card-head">
+          <div class="step">1</div>
+          <h2>选择照片</h2>
+          <span class="hint">JPG / JPEG</span>
+        </div>
+        <div class="card-body">
+          <div class="drop" id="drop">
+            <div class="ico">🖼️</div>
+            <div class="t1">点击选择照片，或把照片拖到这里</div>
+            <div class="t2">支持 JPG / JPEG，照片只在你的电脑里处理</div>
+          </div>
+          <input type="file" id="fileInput" accept="image/jpeg,image/jpg,.jpg,.jpeg" hidden>
+          <div class="preview-wrap" id="previewWrap">
+            <div class="thumb-box"><img id="thumb" alt="照片预览"></div>
+            <div class="file-meta">
+              <span>文件名：<b id="mName">—</b></span>
+              <span>尺寸：<b id="mSize">—</b></span>
+              <span>大小：<b id="mBytes">—</b></span>
+            </div>
+            <div id="origInfoLine" style="margin-top:8px;font-size:12.5px;line-height:1.7;color:#5b6470;display:none;white-space:pre-line"></div>
+            <div class="maplinks" id="oldGpsBox" style="display:none">
+              <span style="font-size:12.5px;color:#5b6470;align-self:center">这张照片已有坐标：</span>
+              <a href="#" id="oldGpsLink" target="_blank" rel="noopener">查看原位置 →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- ===== 步骤2：填写坐标来源 ===== -->
+      <div class="card" style="margin-top:20px">
+        <div class="card-head">
+          <div class="step">2</div>
+          <h2>填写坐标来源</h2>
+          <span class="hint">从哪个地图复制的</span>
+        </div>
+        <div class="card-body">
+          <div class="field" style="margin-bottom:14px">
+            <label for="pasteBox">粘贴坐标</label>
+            <input type="text" id="pasteBox" placeholder="例如：31.230416, 121.473701" autocomplete="off">
+            <div class="helper">支持「纬度, 经度」格式，如 31.230416, 121.473701</div>
+          </div>
+          <div class="field">
+            <label for="srcSelect">坐标来源</label>
+            <select id="srcSelect">
+              <option value="" selected disabled>请选择您是从哪个地图获取的坐标</option>
+              <option value="gcj02">高德 / 腾讯地图（GCJ-02）</option>
+              <option value="bd09">百度地图（BD-09）</option>
+              <option value="wgs84">谷歌地图 / GPS 设备（WGS-84）</option>
+            </select>
+            <div class="helper">选错会让位置偏几百米，请按实际复制的那个地图选</div>
+          </div>
+        </div>
+      </div>
+      <!-- ===== 步骤3：写入信息确认 ===== -->
+      <div class="card" style="margin-top:20px">
+        <div class="card-head">
+          <div class="step">3</div>
+          <h2>写入信息确认</h2>
+          <span class="hint">最终写入照片的值</span>
+        </div>
+        <div class="card-body">
+          <div class="row">
+            <div class="field">
+              <label>纬度 LAT（最终写入值）</label>
+              <div class="ro-box empty" id="dispLat">请先在步骤②填写坐标</div>
+            </div>
+            <div class="field">
+              <label>经度 LNG（最终写入值）</label>
+              <div class="ro-box empty" id="dispLng">请先在步骤②填写坐标</div>
+            </div>
+          </div>
+          <div class="field" style="max-width:220px">
+            <label for="altInput">海拔（米，选填）</label>
+            <input type="text" id="altInput" placeholder="例如 35" inputmode="decimal" autocomplete="off">
+          </div>
+          <div class="default-note">🌐 默认写入 <b>WGS-84</b> 国标值（手机相册、地图 App 通用标准）。上方经纬度即由步骤②所选地图坐标自动换算而来，也是最终写入照片的值。</div>
+        </div>
+      </div>
+    </div>
+    <!-- ============ 右：地图预览 + 导出 ============ -->
+    <div>
+      <div class="card">
+        <div class="card-head">
+          <div class="step">4</div>
+          <h2>在地图上选点</h2>
+          <span class="hint">点一下取坐标</span>
+        </div>
+        <div class="card-body">
+          <div class="pick-bar">
+            <div class="search-row">
+              <input type="text" id="searchBox" placeholder="输入地名搜索（国内可能较慢，建议直接点地图）" autocomplete="off">
+              <button class="btn btn-ghost btn-sm" id="btnSearch" type="button">🔍 搜索</button>
+            </div>
+            <div class="pick-tip" id="pickTip">
+              👆 在地图上<b>点一下</b>即可取坐标，<b>拖动图钉</b>可微调；也可用下方「我的位置」按钮
+            </div>
+            <div class="pick-actions">
+              <button class="btn btn-ghost btn-sm" id="btnLocate" type="button">📡 我的位置</button>
+              <button class="btn btn-ghost btn-sm" id="btnClearPin" type="button">🗑️ 清除图钉</button>
+            </div>
+          </div>
+          <div id="map">
+            <div class="map-fallback" id="mapFallback">
+              <div>
+                <div style="font-size:14px;margin-bottom:6px">⏳ 正在加载地图…</div>
+                <div style="font-size:12px;color:#8b95a3">首次加载约需 2~5 秒；若长时间无反应请点下方重试</div>
+                <button id="btnRetryMap" class="btn btn-ghost btn-sm" style="margin-top:10px;display:none" type="button">🔄 重新加载地图</button>
+              </div>
+            </div>
+          </div>
+          <div class="coord-readout">
+            <div class="coord-chip">
+              <div class="k">将写入纬度 LAT</div>
+              <div class="v" id="roLat">—</div>
+            </div>
+            <div class="coord-chip">
+              <div class="k">将写入经度 LNG</div>
+              <div class="v" id="roLng">—</div>
+            </div>
+          </div>
+          <div class="maplinks" id="mapLinks" style="display:none">
+            <a href="#" id="lnkTencent" target="_blank" rel="noopener">腾讯地图</a>
+            <a href="#" id="lnkAmap" target="_blank" rel="noopener">高德地图</a>
+            <a href="#" id="lnkBaidu" target="_blank" rel="noopener">百度地图</a>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:20px">
+        <div class="card-head">
+          <div class="step">5</div>
+          <h2>生成照片</h2>
+          <span class="hint">写入 EXIF 后下载</span>
+        </div>
+        <div class="card-body">
+          <div class="actions" style="margin-top:0">
+            <button class="btn btn-primary btn-block" id="btnGenerate" disabled>
+              💾 写入坐标并下载
+            </button>
+          </div>
+          <div class="result" id="result">
+            <span class="ri" id="resultIcon"></span>
+            <div id="resultText"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>
+    Generated by cloudrise<br>
+    本地数据处理，不上传任何信息
+  </footer>
+</div>
+<div class="busy" id="busy"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+<script src="exif-gps.js?v=1796497475"></script>
+<script src="exif-patch.js?v=1796497475"></script>
+<script>
+(function(){
+  'use strict';
+  /* ================= 元素引用 ================= */
+  const $ = id => document.getElementById(id);
+  const drop = $('drop'), fileInput = $('fileInput');
+  const previewWrap = $('previewWrap'), thumb = $('thumb');
+  const mName = $('mName'), mSize = $('mSize'), mBytes = $('mBytes');
+  const oldGpsBox = $('oldGpsBox'), oldGpsLink = $('oldGpsLink');
+  const origInfoLine = $('origInfoLine');
+  const pasteBox = $('pasteBox');
+  const dispLat = $('dispLat'), dispLng = $('dispLng'), altInput = $('altInput');
+  // 步骤3改为只读显示，坐标固定写入 WGS-84
+  const srcSelect = $('srcSelect');
+  const mapEl = $('map'), mapFallback = $('mapFallback');
+  const roLat = $('roLat'), roLng = $('roLng');
+  const mapLinks = $('mapLinks'), lnkTencent = $('lnkTencent'), lnkAmap = $('lnkAmap'), lnkBaidu = $('lnkBaidu');
+  const btnGenerate = $('btnGenerate');
+  const result = $('result'), resultIcon = $('resultIcon'), resultText = $('resultText');
+  const busy = $('busy');
+  const searchBox = $('searchBox'), btnSearch = $('btnSearch');
+  const btnLocate = $('btnLocate'), btnClearPin = $('btnClearPin');
+  const pickTip = $('pickTip');
+  /* ================= 状态 ================= */
+  let currentFile = null;      // File 对象
+  let currentBytes = null;     // Uint8Array 原始字节
+  let currentName = '';
+  let origFileTime = null;   // 原文件【修改时间】(lastModified)，无 EXIF 时作为拍摄时间（浏览器读不到创建时间）
+  let map = null, marker = null, mapReady = false;
+  let mapLibTried = false;
+  let pickedWgs84 = null;   // 地图上选中的 WGS-84 坐标 {lat,lng}
+  let syncingFromMap = false; // 防止「地图->输入框->地图」死循环
+  let coordOrigin = 'manual'; // 'map' | 'manual' —— 坐标真值来源
+  /* ================= 坐标系转换 ================= */
+  const X_PI = Math.PI * 3000 / 180;
+  const PI = Math.PI, A = 6378245.0, EE = 0.00669342162296594323;
+  function outOfChina(lat, lng) {
+    return !(lng > 73.66 && lng < 135.05 && lat > 3.86 && lat < 53.55);
+  }
+  function transformLat(x, y) {
+    let ret = -100 + 2*x + 3*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
+    ret += (20*Math.sin(6*x*PI) + 20*Math.sin(2*x*PI)) * 2/3;
+    ret += (20*Math.sin(y*PI) + 40*Math.sin(y/3*PI)) * 2/3;
+    ret += (160*Math.sin(y/12*PI) + 320*Math.sin(y*PI/30)) * 2/3;
+    return ret;
+  }
+  function transformLng(x, y) {
+    let ret = 300 + x + 2*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
+    ret += (20*Math.sin(6*x*PI) + 20*Math.sin(2*x*PI)) * 2/3;
+    ret += (20*Math.sin(x*PI) + 40*Math.sin(x/3*PI)) * 2/3;
+    ret += (150*Math.sin(x/12*PI) + 300*Math.sin(x/30*PI)) * 2/3;
+    return ret;
+  }
+  // WGS84 -> GCJ02
+  function wgs84ToGcj02(lat, lng) {
+    if (outOfChina(lat, lng)) return [lat, lng];
+    let dLat = transformLat(lng - 105, lat - 35);
+    let dLng = transformLng(lng - 105, lat - 35);
+    const radLat = lat / 180 * PI;
+    let magic = Math.sin(radLat);
+    magic = 1 - EE * magic * magic;
+    const sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180) / ((A * (1 - EE)) / (magic * sqrtMagic) * PI);
+    dLng = (dLng * 180) / (A / sqrtMagic * Math.cos(radLat) * PI);
+    return [lat + dLat, lng + dLng];
+  }
+  // GCJ02 -> WGS84（迭代反解）
+  function gcj02ToWgs84(lat, lng) {
+    if (outOfChina(lat, lng)) return [lat, lng];
+    let wLat = lat, wLng = lng;
+    for (let i = 0; i < 6; i++) {
+      const [gLat, gLng] = wgs84ToGcj02(wLat, wLng);
+      wLat += lat - gLat;
+      wLng += lng - gLng;
+    }
+    return [wLat, wLng];
+  }
+  // BD09 -> GCJ02
+  function bd09ToGcj02(lat, lng) {
+    const x = lng - 0.0065, y = lat - 0.006;
+    const z = Math.sqrt(x*x + y*y) - 0.00002 * Math.sin(y * X_PI);
+    const theta = Math.atan2(y, x) - 0.000003 * Math.cos(x * X_PI);
+    return [z * Math.sin(theta), z * Math.cos(theta)];
+  }
+  // GCJ02 -> BD09
+  function gcj02ToBd09(lat, lng) {
+    const z = Math.sqrt(lng*lng + lat*lat) + 0.00002 * Math.sin(lat * X_PI);
+    const theta = Math.atan2(lat, lng) + 0.000003 * Math.cos(lng * X_PI);
+    return [z * Math.sin(theta) + 0.006, z * Math.cos(theta) + 0.0065];
+  }
+  // 任意 -> WGS84
+  function toWgs84(lat, lng, sys) {
+    if (sys === 'gcj02') return gcj02ToWgs84(lat, lng);
+    if (sys === 'bd09') { const g = bd09ToGcj02(lat, lng); return gcj02ToWgs84(g[0], g[1]); }
+    return [lat, lng];
+  }
+  // WGS84 -> 任意
+  function fromWgs84(lat, lng, sys) {
+    if (sys === 'gcj02') return wgs84ToGcj02(lat, lng);
+    if (sys === 'bd09') { const g = wgs84ToGcj02(lat, lng); return gcj02ToBd09(g[0], g[1]); }
+    return [lat, lng];
+  }
+  /* ================= 工具函数 ================= */
+  // 直接从 JPEG SOF 段解析宽高，不依赖图片加载事件
+  function jpegSize(bytes) {
+    if (!bytes || bytes.length < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) return null;
+    let pos = 2;
+    while (pos < bytes.length - 9) {
+      if (bytes[pos] !== 0xFF) { pos++; continue; }
+      const marker = bytes[pos + 1];
+      if (marker === 0xD8 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { pos += 2; continue; }
+      if (marker === 0xDA || marker === 0xD9) break;
+      const len = (bytes[pos + 2] << 8) | bytes[pos + 3];
+      if (marker >= 0xC0 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC) {
+        const h = (bytes[pos + 5] << 8) | bytes[pos + 6];
+        const w = (bytes[pos + 7] << 8) | bytes[pos + 8];
+        return { w, h };
+      }
+      pos += 2 + len;
+    }
+    return null;
+  }
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+    return (n/1024/1024).toFixed(2) + ' MB';
+  }
+  let toastTimer = null;
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    if (!t) return;
+    const isErr = type === 'err';
+    t.className = 'toast show' + (isErr ? ' err' : '');
+    t.innerHTML = '<span class="ti">' + (isErr ? '⚠️' : '✓') + '</span>' +
+                  '<span class="tm">' + msg + '</span>';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      t.className = 'toast' + (isErr ? ' err' : '');
+    }, 4000);
+  }
+  function showResult(type, html) {
+    result.className = 'result show ' + type;
+    resultIcon.textContent = type === 'ok' ? '✅' : '⚠️';
+    resultText.innerHTML = html;
+    // 自动滚动到提示，确保用户看到
+    setTimeout(function () {
+      try { result.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { result.scrollIntoView(); }
+    }, 80);
+  }
+  function hideResult() { result.className = 'result'; }
+  function setErr(input, errEl, msg) {
+    if (msg) { input.classList.add('invalid'); errEl.textContent = msg; errEl.classList.add('show'); }
+    else { input.classList.remove('invalid'); errEl.classList.remove('show'); }
+  }
+  /* ================= 解析输入 ================= */
+  function parseCoordText(text) {
+    // 支持 "31.23, 121.47" / "31.23 121.47" / "31.23°N 121.47°E" / "N31.23 E121.47"
+    if (!text) return null;
+    let s = text.trim().replace(/[，、;；]/g, ',').replace(/\s+/g, ' ');
+    // 提取所有数字（含符号）
+    const nums = s.match(/-?\d+(?:\.\d+)?/g);
+    if (!nums || nums.length < 2) return null;
+    let lat = parseFloat(nums[0]), lng = parseFloat(nums[1]);
+    // 处理 N/S/E/W 方位词
+    const upper = s.toUpperCase();
+    if (/S/.test(upper) && !/^S?\s*-/.test(upper)) lat = -Math.abs(lat);
+    if (/W/.test(upper) && !/^W?\s*-/.test(upper)) lng = -Math.abs(lng);
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    return { lat, lng };
+  }
+  /* ================= 读取当前有效坐标（WGS84） ================= */
+  /* 读取输入框的值，并换算成 WGS-84（照片写入用） */
+  function getInputRaw() {
+    // 步骤3不再手填：坐标真值来自步骤2换算（或地图选点），存于 pickedWgs84
+    if (!pickedWgs84) return null;
+    const lat = pickedWgs84.lat, lng = pickedWgs84.lng;
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    return { lat: lat, lng: lng, inputLat: lat, inputLng: lng, sys: 'wgs84' };
+  }
+  /* 兼容旧逻辑：返回 WGS-84 值（仅用于地图显示） */
+  function getValidWgs84() {
+    const raw = getInputRaw();
+    if (!raw) return null;
+    return { lat: raw.lat, lng: raw.lng, inputLat: raw.lat, inputLng: raw.lng };
+  }
+  /* ================= 地图（Leaflet 动态加载，失败则降级） ================= */
+  /* Leaflet 加载：本地文件优先，CDN 兜底；失败可重试 */
+  const LEAFLET_SOURCES = [
+    { js: 'leaflet.js', css: 'leaflet.css' },
+    { js: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+      css: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css' },
+    { js: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
+      css: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css' },
+  ];
+  let leafletSourceIdx = 0;
+  function loadOne(src, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      // CSS（失败不阻断，仅样式受影响）
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = src.css;
+      link.onerror = function () { /* 忽略 CSS 失败 */ };
+      document.head.appendChild(link);
+      const sc = document.createElement('script');
+      let done = false;
+      const timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        sc.remove();
+        reject(new Error('timeout'));
+      }, timeoutMs);
+      sc.onload = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (window.L) resolve(window.L); else reject(new Error('L 未挂载'));
+      };
+      sc.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        sc.remove();
+        reject(new Error('脚本加载失败'));
+      };
+      sc.src = src.js;
+      document.head.appendChild(sc);
+    });
+  }
+  async function loadLeaflet() {
+    if (window.L) return window.L;
+    for (let i = leafletSourceIdx; i < LEAFLET_SOURCES.length; i++) {
+      try {
+        const L = await loadOne(LEAFLET_SOURCES[i], 12000);
+        leafletSourceIdx = i;
+        mapLibTried = false;
+        return L;
+      } catch (e) {
+        console.warn('Leaflet 源失败:', LEAFLET_SOURCES[i].js, e.message);
+      }
+    }
+    mapLibTried = false;   // 允许用户稍后重试（比如恢复网络后再点一次）
+    throw new Error('所有地图源均不可用');
+  }
+  let mapInitLock = null;
+  function showMapError(msg) {
+    const fb = document.getElementById('mapFallback');
+    if (!fb) return;
+    fb.style.display = 'grid';
+    fb.innerHTML = '<div>' +
+      '<div style="font-size:14px;margin-bottom:6px">⚠️ 地图加载失败</div>' +
+      '<div style="font-size:12px;color:#8b95a3;max-width:280px;margin:0 auto">' + msg + '</div>' +
+      '<button id="btnRetryMap2" class="btn btn-ghost btn-sm" style="margin-top:10px" type="button">🔄 重新加载地图</button>' +
+      '</div>';
+    const btn = document.getElementById('btnRetryMap2');
+    if (btn) btn.addEventListener('click', function () {
+      mapReady = false; mapInitLock = null; mapLibTried = false;
+      fb.style.display = 'grid';
+      fb.innerHTML = '<div><div style="font-size:14px">⏳ 正在重新加载…</div></div>';
+      updateMap();
+    });
+  }
+  async function ensureMap() {
+    if (mapReady) return true;
+    if (mapInitLock) return mapInitLock;   // 防重入：并发调用共享同一个 Promise
+    mapInitLock = (async () => {
+      mapEl.classList.add('map-loading');
+      // 超时保护：10 秒还没好就给出明确提示
+      const watchdog = setTimeout(function () {
+        if (!mapReady) {
+          console.warn('[GeoPhoto] 地图初始化超时');
+          showMapError('加载超时。请检查网络连接，或稍后点重试。左侧手动输入坐标不受影响。');
+        }
+      }, 10000);
+      try {
+        const L = await loadLeaflet();
+        // 重建一个干净的地图挂载节点（不复用含 fallback 的容器内容）
+        mapEl.innerHTML = '';
+        const holder = document.createElement('div');
+        holder.id = 'mapHolder';
+        holder.style.cssText = 'width:100%;height:100%';
+        mapEl.appendChild(holder);
+        map = L.map(holder, { zoomControl: true, attributionControl: false }).setView([35, 105], 4);
+        // 高德底图（GCJ-02 坐标系，国内可直连）
+        // 高德底图：主域 + 备用域，单域失败不影响整体
+        const amapLayer = L.tileLayer(
+          'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+            subdomains: ['1', '2', '3', '4'],
+            maxZoom: 18,
+            minZoom: 3,
+            crossOrigin: true
+          });
+        let tileErrCount = 0;
+        amapLayer.on('tileerror', function () {
+          tileErrCount++;
+          // 连续多次失败时提示用户（不阻断使用）
+          if (tileErrCount === 8) {
+            const warn = document.createElement('div');
+            warn.className = 'pin-badge';
+            warn.style.cssText = 'top:auto;bottom:8px;left:8px;background:#fffbf0;border-color:#f4e2b8;color:#7a5a12';
+            warn.textContent = '⚠️ 部分地图块加载失败，可继续选点';
+            if (mapEl && !mapEl.querySelector('.tile-warn')) {
+              warn.classList.add('tile-warn');
+              mapEl.appendChild(warn);
+            }
+          }
+        });
+        amapLayer.addTo(map);
+        // ---- 点击地图取坐标 ----
+        // 高德底图是 GCJ-02，必须转成 WGS-84 才是照片要写的真值
+        map.on('click', function (ev) {
+          const w = gcj02ToWgs84(ev.latlng.lat, ev.latlng.lng);
+          setPicked(w[0], w[1], 'click');
+          // 全国/省级视角下点击，自动放大到街道级，方便精确定位
+          if (map.getZoom() < 14) {
+            map.setView(ev.latlng, 15);
+          }
+        });
+        map.once('load', function () { setTimeout(function () { map.invalidateSize(); }, 80); });
+        mapReady = true;
+        clearTimeout(watchdog);
+        mapEl.classList.remove('map-loading');
+        addPinBadge();
+        // 等一帧让布局稳定后再定位，避免 offsetWidth 为 null
+        setTimeout(function () {
+          try { map.invalidateSize(); } catch (e) {}
+          // 仅当已有坐标时才定位到该点；否则保持默认全境视野
+          if (getValidWgs84()) {
+            refreshPin(true);
+          } else {
+            try { map.setView([34.5, 108.9], 4); } catch (e) {}
+          }
+        }, 120);
+        return true;
+      } catch (e) {
+        clearTimeout(watchdog);
+        mapEl.classList.remove('map-loading');
+        console.warn('[GeoPhoto] 地图初始化异常:', e);
+        mapEl.innerHTML = '';
+        showMapError('初始化异常：' + (e && e.message ? e.message : String(e)) +
+          '<br>左侧手动输入坐标不受影响。');
+        return false;
+      } finally {
+        mapInitLock = null;
+      }
+    })();
+    return mapInitLock;
+  }
+  /* ---------- 左上角「点击地图选点」浮标 ---------- */
+  function addPinBadge() {
+    try {
+      if (!mapEl || mapEl.querySelector('.pin-badge')) return;
+      const d = document.createElement('div');
+      d.className = 'pin-badge';
+      d.textContent = '🖱️ 点击地图选点';
+      mapEl.appendChild(d);
+    } catch (e) { /* 浮标失败不影响地图功能 */ }
+  }
+  /* ---------- 自定义图钉（内联 SVG，不依赖外部图片）---------- */
+  function pinIcon() {
+    const svg = '<svg width="30" height="42" viewBox="0 0 30 42">' +
+      '<path d="M15 1C7.8 1 2 6.8 2 14c0 9.4 11.2 25 12.3 26.5a1.2 1.2 0 0 0 1.4 0C16.8 39 28 23.4 28 14 28 6.8 22.2 1 15 1z" ' +
+      'fill="#d93025" stroke="#fff" stroke-width="2"/>' +
+      '<circle cx="15" cy="14" r="5" fill="#fff"/></svg>';
+    return window.L.divIcon({
+      className: '', html: svg,
+      iconSize: [30, 42], iconAnchor: [15, 41], popupAnchor: [0, -38]
+    });
+  }
+  /* ---------- 设置选点：地图 -> 回填输入框 ---------- */
+  function setPicked(wLat, wLng, source) {
+    pickedWgs84 = { lat: wLat, lng: wLng };
+    coordOrigin = 'map';
+    showCoords(wLat, wLng);
+    hideResult();
+    refreshPin(false);
+    // 地图可能尚未就绪，稍后再试一次
+    if (!mapReady) {
+      setTimeout(function () { if (mapReady) refreshPin(false); }, 600);
+    }
+    updateReadoutAndLinks();
+    updateButton();
+    if (source === 'click' || source === 'drag') {
+      pickTip.innerHTML = '✅ 已选点：<b>' + wLat.toFixed(6) + ', ' + wLng.toFixed(6) + '</b>（WGS-84）';
+    }
+  }
+  /* ---------- 绘制 / 移动图钉 ---------- */
+  function refreshPin(recenter) {
+    if (!mapReady || !map) return;
+    const c = getValidWgs84();
+    if (!c) {
+      if (marker) { map.removeLayer(marker); marker = null; }
+      return;
+    }
+    // 底图是高德(GCJ-02)，需把 WGS-84 真值转成 GCJ-02 才能放对位置
+    const g = wgs84ToGcj02(c.lat, c.lng);
+    if (!marker) {
+      marker = window.L.marker([g[0], g[1]], { draggable: true, icon: pinIcon() }).addTo(map);
+      marker.on('dragend', function () {
+        const ll = marker.getLatLng();
+        // 拖动得到的是 GCJ-02，转回 WGS-84 存为真值
+        const w = gcj02ToWgs84(ll.lat, ll.lng);
+        setPicked(w[0], w[1], 'drag');
+      });
+      marker.bindPopup('<div class="pin-popup-tip">拖动图钉可微调位置</div>');
+    } else {
+      marker.setLatLng([g[0], g[1]]);
+    }
+    if (recenter) map.setView([g[0], g[1]], Math.max(map.getZoom(), 15));
+    setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 60);
+  }
+  /* ---------- 更新坐标读数与外部地图链接 ---------- */
+  function updateReadoutAndLinks() {
+    const c = getValidWgs84();
+    const hint = document.getElementById('writeHint');
+    if (!c) {
+      roLat.textContent = '—'; roLng.textContent = '—';
+      mapLinks.style.display = 'none';
+      if (hint) hint.className = 'write-hint';
+      return;
+    }
+    // 显示最终写入的 WGS-84 真值
+    roLat.textContent = c.lat.toFixed(6);
+    roLng.textContent = c.lng.toFixed(6);
+    // 提示：固定 WGS-84
+    if (hint) {
+      hint.className = 'write-hint show ok';
+      hint.innerHTML = '✓ 将按 <b>WGS-84</b>（国际标准）写入，手机相册可准确定位';
+    }
+    const g = wgs84ToGcj02(c.lat, c.lng);
+    lnkTencent.href = 'https://apis.map.qq.com/uri/v1/marker?marker=coord:' + g[0] + ',' + g[1] +
+      ';title:' + encodeURIComponent('照片位置') + '&referer=cloudriseGeoPhoto';
+    lnkAmap.href = 'https://uri.amap.com/marker?position=' + g[1] + ',' + g[0] +
+      '&name=' + encodeURIComponent('照片位置') + '&src=cloudrise&coordinate=gaode&callnative=1';
+    const bd = fromWgs84(c.lat, c.lng, 'bd09');
+    lnkBaidu.href = 'https://api.map.baidu.com/marker?location=' + bd[0] + ',' + bd[1] +
+      '&title=' + encodeURIComponent('照片位置') + '&content=' +
+      encodeURIComponent(c.lat.toFixed(6) + ', ' + c.lng.toFixed(6)) + '&output=html&coord_type=bd09ll';
+    mapLinks.style.display = 'flex';
+  }
+  /* ---------- 输入框 -> 地图（首次加载才自动居中）---------- */
+  let mapFirstCentered = false;
+  async function updateMap() {
+    updateReadoutAndLinks();
+    const c = getValidWgs84();
+    if (!c) {
+      if (mapReady && marker) { map.removeLayer(marker); marker = null; }
+      return;
+    }
+    const ok = await ensureMap();
+    if (!ok || !map) return;
+    // 用户手动改坐标 = 以输入值为准
+    if (!syncingFromMap) {
+      coordOrigin = 'manual';
+      pickedWgs84 = { lat: c.lat, lng: c.lng };
+    }
+    refreshPin(!mapFirstCentered);
+    if (!mapFirstCentered) mapFirstCentered = true;
+  }
+  /* ================= 地图选点辅助功能 ================= */
+  /* 地名搜索：OSM Nominatim（免费公开接口，国内可能较慢）*/
+  function fetchWithTimeout(url, ms) {
+    return new Promise(function (resolve, reject) {
+      const ctl = new AbortController();
+      const t = setTimeout(function () { ctl.abort(); reject(new Error('请求超时')); }, ms);
+      fetch(url, { signal: ctl.signal, headers: { 'Accept-Language': 'zh-CN,zh' } })
+        .then(function (r) { clearTimeout(t); resolve(r); })
+        .catch(function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+  async function doSearch() {
+    const q = searchBox.value.trim();
+    if (!q) { showResult('err', '请先输入要搜索的地名。'); return; }
+    const ok = await ensureMap();
+    if (!ok) { showResult('err', '搜索需要联网加载地图，当前无法连接。<br>建议直接在地图上点击选点，或在左侧手动输入坐标。'); return; }
+    btnSearch.disabled = true;
+    btnSearch.textContent = '⏳ 搜索中';
+    let picked = null, failMsg = '';
+    // 高德输入提示接口（国内可直连，返回 GCJ-02 坐标）
+    const amapUrl = 'https://restapi.amap.com/v3/assistant/inputtips?key=&keywords=' +
+      encodeURIComponent(q) + '&datatype=all';
+    // 无 key 时用高德的公开搜索页做兜底解析不可行，故优先尝试 OSM，失败再明确降级
+    const endpoints = [
+      { url: 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=', type: 'osm' },
+      { url: 'https://nominatim.openstreetmap.org/search.php?format=jsonv2&limit=1&q=', type: 'osm' },
+    ];
+    for (let i = 0; i < endpoints.length; i++) {
+      try {
+        const resp = await fetchWithTimeout(endpoints[i].url + encodeURIComponent(q), 7000);
+        if (!resp.ok) { failMsg = 'HTTP ' + resp.status; continue; }
+        const arr = await resp.json();
+        if (!arr || !arr.length) { failMsg = 'NOTFOUND'; break; }
+        picked = { lat: arr[0].lat, lon: arr[0].lon, display_name: arr[0].display_name };
+        break;
+      } catch (e) {
+        failMsg = (e && e.name === 'AbortError') ? '请求超时' : (e && e.message ? e.message : String(e));
+      }
+    }
+    btnSearch.disabled = false;
+    btnSearch.textContent = '🔍 搜索';
+    if (failMsg === 'NOTFOUND') {
+      showResult('err', '没找到「<b>' + q.replace(/</g, '&lt;') + '</b>」。<br>试试更完整的名称，例如「上海市黄浦区外滩」，或直接在地图上点击选点。');
+      return;
+    }
+    if (!picked) {
+      showResult('err', '搜索服务暂时连不上（' + failMsg + '）。<br>' +
+        '<b>这是国外服务，国内经常超时，不是软件故障。</b><br>' +
+        '<b>推荐做法：</b>① 直接在下方地图上点击选点（最快）；② 或在手机地图 App 里搜到地点、复制坐标粘贴到左侧。');
+      return;
+    }
+    const lat = parseFloat(picked.lat), lng = parseFloat(picked.lon);
+    setPicked(lat, lng, 'search');
+    mapFirstCentered = true;
+    if (marker) marker.setLatLng([lat, lng]);
+    map.setView([lat, lng], 15);
+    pickTip.innerHTML = '✅ 已定位：<b>' + String(picked.display_name || q).replace(/</g, '&lt;').slice(0, 60) +
+      '</b><br><span style="color:#8b95a3">图钉可继续拖动微调</span>';
+    hideResult();
+  }
+  btnSearch.addEventListener('click', doSearch);
+  searchBox.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); doSearch(); }
+  });
+  /* 我的位置：浏览器地理定位 */
+  btnLocate.addEventListener('click', async function () {
+    if (!navigator.geolocation) {
+      showResult('err', '当前浏览器不支持定位功能，请改用地图点击或手动输入。');
+      return;
+    }
+    // 先提示精度有限，用户确认后再定位
+    if (!window.__locateConfirmed) {
+      const go = window.confirm(
+        '⚠️ 电脑定位精度有限\n\n' +
+        '电脑没有 GPS 芯片，浏览器定位只能靠网络 IP 推算，' +
+        '通常偏差几百米到几公里。\n\n' +
+        '更准确的做法：\n' +
+        '① 直接在地图上点击目标位置（最准）\n' +
+        '② 用手机地图长按取坐标，再粘贴进来\n\n' +
+        '仍要继续定位吗？');
+      if (!go) {
+        pickTip.innerHTML = '💡 已取消定位。建议<b>直接在地图上点击</b>选点，' +
+          '或从手机地图复制坐标粘贴。';
+        return;
+      }
+      window.__locateConfirmed = true;   // 本次会话不再重复提示
+    }
+    btnLocate.disabled = true;
+    btnLocate.textContent = '⏳ 定位中';
+    // 先确保地图就绪，否则图钉画不出来
+    await ensureMap();
+    navigator.geolocation.getCurrentPosition(async function (pos) {
+      setPicked(pos.coords.latitude, pos.coords.longitude, 'locate');
+      mapFirstCentered = true;
+      // 再次确保地图就绪（首次可能还在初始化）
+      await ensureMap();
+      refreshPin(true);
+      // 显示定位精度，让用户判断可信度
+      const acc = pos.coords.accuracy;
+      const accTxt = acc >= 1000 ? (acc / 1000).toFixed(1) + ' 公里'
+                                 : Math.round(acc) + ' 米';
+      if (acc > 200) {
+        pickTip.innerHTML = '⚠️ 已定位，但精度仅 <b>' + accTxt + '</b>，位置可能偏差较大。<br>' +
+          '<span style="color:#8b95a3">电脑无 GPS，定位靠网络推算。建议改用「在地图上点击」选点，或从手机地图复制坐标粘贴。</span>';
+        showResult('err', '定位精度较低（' + accTxt + '）。<br>' +
+          '电脑没有 GPS 芯片，浏览器定位只能靠网络 IP 推算，通常偏差几百米到几公里。<br>' +
+          '<b>建议：</b>① 直接在地图上点击选点（最准）；② 用手机地图 App 长按取坐标后粘贴。');
+      } else {
+        pickTip.innerHTML = '✅ 已定位到当前位置（精度约 ' + accTxt + '）';
+      }
+      btnLocate.disabled = false;
+      btnLocate.textContent = '📡 我的位置';
+    }, function (err) {
+      const tips = {
+        1: '您拒绝了定位权限。请在浏览器地址栏的锁形图标里允许定位，或直接点击地图选点。',
+        2: '无法获取位置信号。建议直接在地图上点击选点。',
+        3: '定位超时。建议直接在地图上点击选点。'
+      };
+      showResult('err', tips[err.code] || ('定位失败：' + err.message));
+      btnLocate.disabled = false;
+      btnLocate.textContent = '📡 我的位置';
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
+  });
+  /* 清除图钉 */
+  btnClearPin.addEventListener('click', function () {
+    pickedWgs84 = null;
+    coordOrigin = 'manual';
+    showCoords(null, null);
+    altInput.value = '';
+    pasteBox.value = '';
+    if (srcSelect.options[0] && srcSelect.options[0].value === '') srcSelect.selectedIndex = 0;
+    if (mapReady && marker) { map.removeLayer(marker); marker = null; }
+    roLat.textContent = '—'; roLng.textContent = '—';
+    mapLinks.style.display = 'none';
+    pickTip.innerHTML = '👆 在地图上<b>点一下</b>即可取坐标，<b>拖动图钉</b>可微调；也可用下方「我的位置」按钮';
+    hideResult();
+    updateButton();
+  });
+  /* ================= 文件选择 ================= */
+  function handleFile(file) {
+    if (!file) return;
+    const isJpeg = /image\/jpe?g/i.test(file.type) || /\.jpe?g$/i.test(file.name);
+    if (!isJpeg) {
+      showResult('err', '请选择 <b>JPG / JPEG</b> 格式的照片。PNG、HEIC 等格式无法写入 EXIF 位置信息。<br>可以在手机或电脑上先转成 JPG 再试。');
+      return;
+    }
+    hideResult();
+    currentFile = file;
+    currentName = file.name;
+    // 记录原文件的最后修改时间（浏览器可取到的“创建时间”近似值），供无 EXIF 时当拍摄时间用
+    try { origFileTime = file.lastModified ? new Date(file.lastModified) : null; }
+    catch (e) { origFileTime = null; }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const buf = new Uint8Array(ev.target.result);
+      currentBytes = buf;
+      // 预览
+      const blob = new Blob([buf], { type: 'image/jpeg' });
+      const url = URL.createObjectURL(blob);
+      thumb.onload = () => URL.revokeObjectURL(url);
+      thumb.src = url;
+      previewWrap.classList.add('show');
+      mName.textContent = file.name;
+      const dim = jpegSize(buf);
+      mSize.textContent = dim ? (dim.w + ' × ' + dim.h) : '—';
+      mBytes.textContent = fmtBytes(buf.length);
+      // 读取原图信息：拍摄时间 + 坐标，明确告诉用户哪些会被保留
+      let meta0 = { dateTime: null };
+      try { meta0 = ExifGPS.readExifMeta(buf) || meta0; } catch (e) {}
+      const lines_info = [];
+      // 判断有没有 EXIF 结构（决定走 patch 还是新建）：扫描 APP1/Exif 标记
+      let hasExifStruct = false;
+      try {
+        for (let i = 0; i < Math.min(buf.length - 10, 65536); i++) {
+          if (buf[i] === 0xFF && buf[i+1] === 0xE1 &&
+              buf[i+4] === 0x45 && buf[i+5] === 0x78 && buf[i+6] === 0x69 && buf[i+7] === 0x66) {
+            hasExifStruct = true; break;
+          }
+        }
+      } catch (e) {}
+      if (meta0 && meta0.dateTime) {
+        lines_info.push('📷 原拍摄时间：' + meta0.dateTime + '（将保持不变）');
+      } else if (hasExifStruct) {
+        lines_info.push('📷 原图无拍摄时间（本次只改坐标，不会补写拍摄时间）');
+      } else {
+        // 完全无 EXIF：只加坐标，不补写任何时间
+        lines_info.push('📷 原图无拍摄时间（本次只加坐标，不会补写拍摄时间）');
+      }
+      try {
+        const gps = ExifGPS.readExifGps(buf);
+        if (gps) {
+          oldGpsBox.style.display = 'flex';
+          const _g = wgs84ToGcj02(gps.lat, gps.lng);
+          oldGpsLink.href = `https://uri.amap.com/marker?position=${_g[1]},${_g[0]}&name=${encodeURIComponent('原照片位置')}&coordinate=gaode&callnative=1`;
+          oldGpsLink.textContent = `查看原位置 (${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}) →`;
+          lines_info.push('📍 原坐标：' + gps.lat.toFixed(6) + ', ' + gps.lng.toFixed(6) + '（仅供参考，请在第②步填写新坐标）');
+          lines_info.push('✅ 其余参数（相机型号、光圈快门等）一律不改动');
+        } else {
+          oldGpsBox.style.display = 'none';
+          lines_info.push('📍 原图无坐标，本次将新增位置信息');
+          lines_info.push('✅ 其余参数（相机型号、光圈快门等）一律不改动');
+        }
+      } catch (e) { oldGpsBox.style.display = 'none'; }
+      if (origInfoLine) {
+        origInfoLine.textContent = lines_info.join('\n');
+        origInfoLine.style.display = 'block';
+      }
+      updateButton();
+    };
+    reader.readAsArrayBuffer(file);
+  }
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => { handleFile(e.target.files[0]); fileInput.value = ''; });
+  ['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => {
+    e.preventDefault(); e.stopPropagation(); drop.classList.add('over');
+  }));
+  ['dragleave','drop'].forEach(t => drop.addEventListener(t, e => {
+    e.preventDefault(); e.stopPropagation(); drop.classList.remove('over');
+  }));
+  drop.addEventListener('drop', e => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    handleFile(f);
+  });
+  /* ================= 坐标输入联动 ================= */
+  function validateAndUpdate() {
+    // 坐标来自步骤2换算或地图选点，无需手填校验；直接刷新地图与按钮
+    updateMap();
+    updateButton();
+  }
+  /* ---------- 把最终 WGS-84 真值显示到步骤3只读框 ---------- */
+  function showCoords(lat, lng) {
+    if (lat == null || lng == null || !isFinite(lat) || !isFinite(lng)) {
+      dispLat.textContent = '请先在步骤②填写坐标';
+      dispLng.textContent = '请先在步骤②填写坐标';
+      dispLat.classList.add('empty');
+      dispLng.classList.add('empty');
+      return;
+    }
+    dispLat.textContent = lat.toFixed(6);
+    dispLng.textContent = lng.toFixed(6);
+    dispLat.classList.remove('empty');
+    dispLng.classList.remove('empty');
+  }
+  /* 步骤2：粘贴 -> 按「来源」换算成 WGS-84 -> 填入步骤3 */
+  function applyPaste() {
+    const p = parseCoordText(pasteBox.value);
+    if (!p) return;
+    // 未选来源时不换算（提示用户先选）
+    if (!srcSelect.value) {
+      showResult('warn', '请先在「坐标来源」选择这个坐标是从哪个地图复制的。');
+      return;
+    }
+    // 按来源坐标系换算成 WGS-84 真值 -> 即最终写入照片的值
+    const w = toWgs84(p.lat, p.lng, srcSelect.value);
+    coordOrigin = 'manual';
+    pickedWgs84 = { lat: w[0], lng: w[1] };
+    showCoords(w[0], w[1]);
+    validateAndUpdate();
+  }
+  pasteBox.addEventListener('input', applyPaste);
+  pasteBox.addEventListener('change', applyPaste);
+  /* 步骤2：改来源 -> 重新换算已粘贴的坐标 */
+  srcSelect.addEventListener('change', function () {
+    if (pasteBox.value.trim()) applyPaste();
+  });
+  altInput.addEventListener('input', updateButton);
+  function updateButton() {
+    const hasFile = !!currentBytes;
+    const c = getValidWgs84();
+    btnGenerate.disabled = !(hasFile && c);
+  }
+  /* ================= 生成 ================= */
+  btnGenerate.addEventListener('click', () => {
+    if (!currentBytes) { showResult('err', '请先选择一张 JPG 照片。'); return; }
+    const raw = getInputRaw();
+    if (!raw) { showResult('err', '请填写有效的经纬度。'); return; }
+    const sysLabel = { wgs84: 'WGS-84', gcj02: 'GCJ-02', bd09: 'BD-09' }[raw.sys] || raw.sys;
+    busy.classList.add('show');
+    setTimeout(() => {
+      try {
+        const altRaw = altInput.value.trim();
+        const altNum = altRaw === '' ? NaN : parseFloat(altRaw);
+        const alt = isFinite(altNum) ? altNum : null;
+        // 优先「精准打补丁」：只改 GPS，其余 EXIF 标签与缩略图原样保留
+        let out = null;
+        let mode = 'patched';
+        if (window.ExifPatch) {
+          try {
+            // 所见即所得：按所选坐标系原样写入，不做转换
+            const r = ExifPatch.patchGps(currentBytes, {
+              lat: raw.lat, lng: raw.lng, altitude: alt,
+              dateTime: origFileTime || new Date()
+            });
+            if (r && r.bytes) { out = r.bytes; mode = 'patched'; }
+            else { mode = 'no-exif'; }
+          } catch (e) {
+            console.warn('[GeoPhoto] 精准打补丁失败，回退整体构建:', e);
+            mode = 'fallback';
+          }
+        } else {
+          mode = 'fallback';
+          console.warn('[GeoPhoto] ExifPatch 未加载，走回退模式');
+        }
+        // 原图无 EXIF 或补丁失败时，回退整体构建
+        let meta = { dateTime: null, make: null, model: null, orientation: null };
+        if (!out) {
+          try { meta = ExifGPS.readExifMeta(currentBytes) || meta; } catch (e) {}
+          const seg = ExifGPS.buildExifSegment({
+            lat: raw.lat,
+            lng: raw.lng,
+            altitude: alt,
+            originalDateTime: meta.dateTime,
+            make: meta.make,
+            model: meta.model,
+            orientation: meta.orientation || 1,
+            // 原图无拍摄时间 → 只加坐标，不补写任何时间字段
+            writeTime: !!meta.dateTime,
+            dateTime: origFileTime || new Date(),
+          });
+          out = ExifGPS.injectExif(currentBytes, seg);
+        }
+        // 自校验：回读确认
+        const verify = ExifGPS.readExifGps(out);
+        if (!verify || Math.abs(verify.lat - raw.lat) > 1e-6 || Math.abs(verify.lng - raw.lng) > 1e-6) {
+          throw new Error('写入校验未通过，请重试');
+        }
+        // 下载
+        const blob = new Blob([out], { type: 'image/jpeg' });
+        const base = currentName.replace(/\.jpe?g$/i, '');
+        const fname = base + '_geo.jpg';
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast('坐标已写入！原图拍摄参数全部保留');
+        showResult('ok',
+          `坐标已写入照片，文件已开始下载：<b>${fname}</b><br>` +
+          `位置：<b>${raw.lat.toFixed(6)}, ${raw.lng.toFixed(6)}</b>（WGS-84）` +
+          (alt !== null ? ` · 海拔 ${alt} 米` : '') +
+          (mode === 'patched'
+            ? `<br><span style="opacity:.8">✅ 仅修改位置信息，原图拍摄参数与缩略图全部原样保留</span>`
+            : (mode === 'no-exif'
+                ? `<br><span style="opacity:.8">原图无 EXIF 信息，已新建（拍摄时间用当前时间）</span>`
+                : `<br><span style="opacity:.8;color:#d97706">⚠️ 当前为兼容模式，相机参数可能未完全保留。请使用最新版 GeoPhoto.html（v1.0.0）</span>`)) +
+          `<br><span style="opacity:.8">已自动回读校验通过 ✓ 把这张照片传到手机，相册里就能看到地图位置。</span>`
+        );
+      } catch (e) {
+        showResult('err', '生成失败：' + (e && e.message ? e.message : String(e)));
+      } finally {
+        busy.classList.remove('show');
+      }
+    }, 30);
+  });
+  /* ================= 初始化 ================= */
+  updateButton();
+  // 启动自检：确认精准引擎已就位
+  (function selfCheck() {
+    const ok = (typeof window.ExifPatch !== 'undefined') && (typeof ExifGPS !== 'undefined');
+    if (!ok) {
+      console.error('[GeoPhoto] 引擎缺失！ExifPatch=' + (typeof window.ExifPatch) +
+                    ' ExifGPS=' + (typeof ExifGPS));
+      showResult('err', '⚠️ 检测到旧版本文件（缺少精准写入引擎）。<br>' +
+        '请关闭本页面，重新打开最新的 <b>GeoPhoto.html</b>（右上角应显示 v1.0.0）。<br>' +
+        '如果是浏览器缓存导致，请按 <b>Ctrl + F5</b> 强制刷新。');
+    } else {
+      console.log('[GeoPhoto] v1.0.0 精准引擎已就绪');
+    }
+  })();
+  // 页面打开即自动加载地图，用户可直接点选，无需先输坐标或点定位
+  (function autoInitMap() {
+    // 等 DOM 与内联 Leaflet 就绪
+    const start = function () {
+      ensureMap().then(function (ok) {
+        if (ok && map) {
+          // 默认视野：中国全境，方便用户找到自己所在区域
+          try { map.setView([34.5, 108.9], 4); } catch (e) {}
+        }
+      }).catch(function (e) {
+        console.warn('[GeoPhoto] 自动加载地图失败:', e);
+      });
+    };
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      setTimeout(start, 60);
+    } else {
+      window.addEventListener('DOMContentLoaded', function () { setTimeout(start, 60); });
+    }
+  })();
+})();
+</script>
+</body>
+</html>
